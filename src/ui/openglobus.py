@@ -1,8 +1,17 @@
 """Reusable OpenGlobus 3D globe renderer for EOR Atlas.
 
-The renderer mirrors the OpenGlobus setup used successfully in the
-Competency Assessment System while keeping the EOR Atlas data flow in Python.
-Streamlit supplies records; the browser iframe renders the interactive globe.
+Streamlit supplies the records; the browser iframe renders the interactive
+globe. The renderer combines two things that were previously split across
+branches:
+
+* the proven globe setup (OpenStreetMap imagery, RGB terrain, safe WebGL
+  pipeline and an explicit ``globe.start()``), and
+* a resilient loader that tries several CDN hosts, verifies the module really
+  exposes the classes we need, and reports a readable error if none works.
+
+Every OpenGlobus class used after loading (``Entity``, ``LonLat`` ...) is read
+from the module-scope ``OG`` object, so helper functions such as
+``renderLayer`` and ``flyToRecord`` can never hit "X is not defined".
 """
 
 from __future__ import annotations
@@ -22,27 +31,27 @@ OPEN_GLOBUS_VERSION = "0.28.7"
 OPEN_GLOBUS_CANDIDATES = [
     {
         "name": "jsDelivr",
-        "js": f"https://cdn.jsdelivr.net/npm/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/og.es.js",
-        "css": f"https://cdn.jsdelivr.net/npm/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/og.css",
-        "resources": f"https://cdn.jsdelivr.net/npm/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/res",
-        "fonts": f"https://cdn.jsdelivr.net/npm/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/res/fonts",
-        "skybox": f"https://cdn.jsdelivr.net/npm/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/res/skybox/",
+        "js": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.es.js",
+        "css": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.css",
+        "resources": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res",
+        "fonts": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/fonts",
+        "skybox": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/skybox/",
     },
     {
         "name": "unpkg",
-        "js": f"https://unpkg.com/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/og.es.js",
-        "css": f"https://unpkg.com/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/og.css",
-        "resources": f"https://unpkg.com/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/res",
-        "fonts": f"https://unpkg.com/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/res/fonts",
-        "skybox": f"https://unpkg.com/@openglobus/og@{OPEN_GLOBUS_VERSION}/lib/res/skybox/",
+        "js": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.es.js",
+        "css": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.css",
+        "resources": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res",
+        "fonts": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/fonts",
+        "skybox": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/skybox/",
     },
     {
         "name": "OpenGlobus sandbox",
-        "js": "https://sandbox.openglobus.org/external/og/lib/og.es.js",
-        "css": "https://sandbox.openglobus.org/external/og/lib/og.css",
-        "resources": "https://sandbox.openglobus.org/external/og/lib/res",
-        "fonts": "https://sandbox.openglobus.org/external/og/lib/res/fonts",
-        "skybox": "https://sandbox.openglobus.org/external/og/lib/res/skybox/",
+        "js": "https://<scrubbed-url-domain>/external/og/lib/og.es.js",
+        "css": "https://<scrubbed-url-domain>/external/og/lib/og.css",
+        "resources": "https://<scrubbed-url-domain>/external/og/lib/res",
+        "fonts": "https://<scrubbed-url-domain>/external/og/lib/res/fonts",
+        "skybox": "https://<scrubbed-url-domain>/external/og/lib/res/skybox/",
     },
 ]
 
@@ -148,7 +157,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:t
 #globus{position:absolute;inset:0;width:100%;height:100%}
 #hud{position:absolute;left:16px;top:14px;z-index:40;padding:10px 13px;border-radius:11px;background:rgba(255,255,255,.9);backdrop-filter:blur(9px);box-shadow:0 6px 22px rgba(18,47,53,.12);color:#183238;pointer-events:none}
 #hud .title{font-size:13px;font-weight:750}.subtitle{margin-top:3px;font-size:10px;color:#63767a;max-width:520px}
-#status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;padding:12px 16px;border-radius:10px;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(18,47,53,.18);font-size:13px;color:#183238}
+#status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;max-width:min(520px,calc(100% - 40px));padding:12px 16px;border-radius:10px;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(18,47,53,.18);font-size:13px;color:#183238;word-break:break-word}
 #status.hidden{display:none}
 #details{position:absolute;right:16px;top:16px;z-index:50;width:min(330px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;padding:14px;border-radius:13px;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(18,47,53,.18);color:#183238;display:none}
 #details.visible{display:block}
@@ -185,24 +194,36 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:t
     <button id="resetView">↺ Reset globe</button>
     <button id="closeDetailControl">× Close detail</button>
   </div>
-  <div id="attribution">OpenGlobus · Bing Maps imagery · EOR Atlas</div>
+  <div id="attribution">OpenGlobus · © OpenStreetMap contributors · EOR Atlas</div>
 </div>
 
 <script type="module">
 const records = __PAYLOAD__;
 const assetCandidates = __ASSET_CANDIDATES__;
+const REQUIRED_EXPORTS = ["Globe", "GlobusRgbTerrain", "OpenStreetMap", "Vector", "Entity", "LonLat"];
+const LOAD_TIMEOUT_MS = 15000;
+
 const status = document.getElementById("status");
 const details = document.getElementById("details");
 const detailName = document.getElementById("detailName");
 const detailValue = document.getElementById("detailValue");
 const detailLatLon = document.getElementById("detailLatLon");
 const detailRows = document.getElementById("detailRows");
+
+// Module-scope state. OG holds the loaded OpenGlobus classes so that every
+// helper below (renderLayer, flyToRecord, reset ...) can reach Entity/LonLat.
+let OG = null;
 let globe = null;
 let markerLayer = null;
 let selectedRecord = null;
 
 const center = {lat: __CENTER_LAT__, lon: __CENTER_LON__, height: __CAMERA_HEIGHT__};
 const showLabels = __SHOW_LABELS__;
+
+const markerMaxValue = records.reduce((maxValue, record) => {
+  const number = Number(record.value);
+  return Number.isFinite(number) && number > maxValue ? number : maxValue;
+}, 1);
 
 function escapeHtml(value){
   return String(value).replace(/[&<>"']/g, ch => ({
@@ -213,31 +234,32 @@ function escapeHtml(value){
 function formatValue(value){
   if(value === null || value === undefined || value === "") return "—";
   const number = Number(value);
-  return Number.isFinite(number) ? number.toLocaleString(undefined,{maximumFractionDigits:2}) : String(value);
+  return Number.isFinite(number)
+    ? number.toLocaleString(undefined,{maximumFractionDigits:2})
+    : String(value);
 }
 
 function markerSvg(value, selected){
-  const magnitudes = records.map(r => Number(r.value)).filter(Number.isFinite);
-  const maxValue = Math.max(...magnitudes,1);
   const numeric = Number(value);
-  const ratio = Number.isFinite(numeric) ? Math.sqrt(Math.max(numeric,0))/Math.sqrt(maxValue) : .35;
+  const ratio = Number.isFinite(numeric)
+    ? Math.sqrt(Math.max(numeric,0))/Math.sqrt(markerMaxValue)
+    : .35;
   const radius = 8 + Math.max(.18,Math.min(1,ratio))*12;
   const size = Math.ceil(radius*2+10);
   const fill = selected ? "#20419A" : "#00A19C";
-  const cx = size/2, cy = radius+5;
+  const cx = size/2;
+  const cy = radius+5;
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">'+
+    '<svg xmlns="http://<scrubbed-url-domain>/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">'+
     '<circle cx="'+cx+'" cy="'+cy+'" r="'+radius+'" fill="'+fill+'" fill-opacity=".94" stroke="#fff" stroke-width="3"/>'+
     '<circle cx="'+cx+'" cy="'+cy+'" r="'+Math.max(3,radius*.28)+'" fill="#fff"/></svg>';
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
 }
 
 function renderDetails(record){
   selectedRecord = record;
   detailName.textContent = record.name;
-  detailValue.textContent = record.value === null
-    ? ""
-    : String(record.value_label || "Value") + ": " + formatValue(record.value);
+  detailValue.textContent = record.value === null ? "" : String(record.value_label || "Value") + ": " + formatValue(record.value);
   detailLatLon.textContent = Number(record.latitude).toFixed(4) + " / " + Number(record.longitude).toFixed(4);
   detailRows.innerHTML = Object.entries(record.details || {}).map(([label,value]) =>
     '<div class="detail-row"><span class="detail-label">'+escapeHtml(label)+': </span><span class="detail-value">'+escapeHtml(value || "—")+'</span></div>'
@@ -247,35 +269,39 @@ function renderDetails(record){
 }
 
 function renderLayer(){
-  if(!markerLayer) return;
+  if(!OG || !markerLayer) return;
   const entities = records.map(record => {
-    const selected = selectedRecord && selectedRecord.name === record.name && selectedRecord.latitude === record.latitude && selectedRecord.longitude === record.longitude;
+    const selected = selectedRecord &&
+      selectedRecord.name === record.name &&
+      selectedRecord.latitude === record.latitude &&
+      selectedRecord.longitude === record.longitude;
     const valueText = record.value === null ? "" : " · " + formatValue(record.value);
-    return new Entity({
+    const entityOptions = {
       name: record.name,
-      lonlat: [record.longitude, record.latitude],
-      billboard: {
-        src: markerSvg(record.value, selected),
-        size: [46,46],
-        offset: [0,20]
-      },
-      label: showLabels || selected ? {
+      lonlat: [record.longitude,record.latitude],
+      billboard: {src: markerSvg(record.value,selected),size:[36,36],offset:[0,16]},
+      properties: record
+    };
+    if(showLabels || selected){
+      entityOptions.label = {
         text: record.name + valueText,
         size: selected ? 15 : 11,
-        offset: [0,30,0],
+        offset: [0,24,0],
         color: selected ? "rgba(32,65,154,.98)" : "rgba(24,50,56,.94)",
         outlineColor: "rgba(255,255,255,.96)",
         outline: 2
-      } : {text:""},
-      properties: record
-    });
+      };
+    }
+    return new OG.Entity(entityOptions);
   });
   markerLayer.setEntities(entities);
 }
 
 function flyToRecord(record){
-  if(!globe || !globe.planet || !globe.planet.camera) return;
-  globe.planet.camera.flyLonLat(new LonLat(record.longitude,record.latitude,Math.max(800000,center.height/3)),{duration:900});
+  if(!OG || !globe || !globe.planet || !globe.planet.camera) return;
+  globe.planet.camera.flyLonLat(new OG.LonLat(
+    record.longitude,record.latitude,Math.max(800000,center.height/3)
+  ),{duration:900});
 }
 
 function clearDetails(){
@@ -286,20 +312,43 @@ function clearDetails(){
 
 document.getElementById("closeDetails").addEventListener("click",clearDetails);
 document.getElementById("closeDetailControl").addEventListener("click",clearDetails);
-document.getElementById("flyTo").addEventListener("click",()=>{if(selectedRecord) flyToRecord(selectedRecord)});
+document.getElementById("flyTo").addEventListener("click",()=>{if(selectedRecord)flyToRecord(selectedRecord)});
 document.getElementById("resetView").addEventListener("click",()=>{
   clearDetails();
-  if(globe && globe.planet && globe.planet.camera){
-    globe.planet.camera.setLonLat(new LonLat(center.lon,center.lat,center.height));
+  if(OG && globe && globe.planet && globe.planet.camera){
+    globe.planet.camera.flyLonLat(
+      new OG.LonLat(center.lon,center.lat,center.height),
+      {duration:700}
+    );
   }
 });
+
+function withTimeout(promise, label){
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new Error("timed out after " + (LOAD_TIMEOUT_MS/1000) + "s")),
+      LOAD_TIMEOUT_MS
+    );
+    promise.then(
+      value => { window.clearTimeout(timer); resolve(value); },
+      error => { window.clearTimeout(timer); reject(error); }
+    );
+  });
+}
 
 async function loadOpenGlobus() {
   const failures = [];
 
   for (const candidate of assetCandidates) {
     try {
-      const module = await import(candidate.js);
+      const module = await withTimeout(import(candidate.js), candidate.name);
+
+      // A host can answer with a bundle that lacks the classes we need
+      // (wrong version, proxy error page...). Treat that as a failed host.
+      const missing = REQUIRED_EXPORTS.filter(key => !module || module[key] === undefined);
+      if (missing.length) {
+        throw new Error("bundle is missing " + missing.join(", "));
+      }
 
       // CSS is cosmetic; append it only after the matching JS bundle loads so
       // a blocked stylesheet cannot prevent the globe from booting.
@@ -321,58 +370,101 @@ async function loadOpenGlobus() {
 }
 
 async function boot() {
-try {
-  const {module: openGlobus, candidate} = await loadOpenGlobus();
-  const { Globe, GlobusRgbTerrain, Bing, scene, Vector, Entity, LonLat } = openGlobus;
+  try {
+    const {module: openGlobus, candidate} = await loadOpenGlobus();
+    OG = openGlobus;
 
-  const skybox = new scene.SkyBox({
-    px: candidate.skybox + "px.webp",
-    nx: candidate.skybox + "nx.webp",
-    py: candidate.skybox + "py.webp",
-    ny: candidate.skybox + "ny.webp",
-    pz: candidate.skybox + "pz.webp",
-    nz: candidate.skybox + "nz.webp"
-  });
+    const osm = new OG.OpenStreetMap("OpenStreetMap", {
+      isBaseLayer: true,
+      visibility: true,
+      attribution: "© OpenStreetMap contributors, ODbL"
+    });
 
-  globe = new Globe({
-    target: "globus",
-    skybox,
-    name: "EOR Atlas",
-    terrain: new GlobusRgbTerrain(),
-    layers: [new Bing()],
-    sun: {active: true},
-    atmosphereEnabled: true,
-    resourcesSrc: candidate.resources,
-    fontsSrc: candidate.fonts,
-    navigation: {mode: "north", inertia: .18, zoomSpeed: 1.15}
-  });
+    globe = new OG.Globe({
+      target: "globus",
+      name: "EOR Atlas",
+      terrain: new OG.GlobusRgbTerrain(),
+      layers: [osm],
+      // Start with the safest WebGL pipeline. MSAA/atmosphere/deferred
+      // rendering add shader programs and are not required for the Earth view.
+      atmosphereEnabled: false,
+      resourcesSrc: candidate.resources,
+      fontsSrc: candidate.fonts,
+      msaa: 0,
+      deferredDisabled: true,
+      idleMode: false,
+      navigation: {mode: "north", inertia: .18, zoomSpeed: 1.15}
+    });
 
-  markerLayer = new Vector("EOR Atlas Records", {
-    entities: [],
-    pickingEnabled: true,
-    async: true
-  });
-  markerLayer.addTo(globe.planet);
+    const webglCanvas = document.querySelector("#globus canvas");
+    if (!webglCanvas) {
+      throw new Error("OpenGlobus created no WebGL canvas (is WebGL enabled in this browser?).");
+    }
+    webglCanvas.addEventListener("webglcontextlost", event => {
+      event.preventDefault();
+      status.classList.remove("hidden");
+      status.innerHTML = "<b>WebGL context was lost.</b><br><span style='font-size:11px'>The browser/GPU reset the 3D renderer. Reload the page to restore it.</span>";
+      console.error("OpenGlobus WebGL context lost");
+    });
+    webglCanvas.addEventListener("webglcontextrestored", () => {
+      status.classList.add("hidden");
+      console.info("OpenGlobus WebGL context restored");
+    });
 
-  if(globe.renderer && globe.renderer.events){
+    markerLayer = new OG.Vector("EOR Atlas Records", {
+      entities: [],
+      pickingEnabled: true,
+      async: true
+    });
+    markerLayer.addTo(globe.planet);
+
+    if (OG.control && OG.control.KeyboardNavigation) {
+      globe.renderer.addControl(new OG.control.KeyboardNavigation());
+    }
+
     globe.renderer.events.on("lclick", event => {
       const picked = event.pickingObject;
-      if(!picked || !picked.properties || !picked.properties.name) return;
+      if (!picked || !picked.properties || !picked.properties.name) return;
       renderDetails(picked.properties);
       flyToRecord(picked.properties);
     });
-  }
 
-  globe.planet.camera.setLonLat(new LonLat(center.lon,center.lat,center.height));
-  renderLayer();
-  status.classList.add("hidden");
-  window.setTimeout(()=>window.dispatchEvent(new Event("resize")),250);
-} catch(error){
-  console.error("OpenGlobus initialization failed:",error);
-  status.innerHTML = "<b>OpenGlobus failed to start</b><br><span style='font-size:11px'>" +
-    String(error && error.message ? error.message : error) +
-    "</span>";
-}
+    renderLayer();
+
+    if (markerLayer.getEntities().length !== records.length) {
+      throw new Error(
+        "EOR Atlas vector layer entity count mismatch: " +
+        markerLayer.getEntities().length + " vs " + records.length
+      );
+    }
+
+    // OpenGlobus 0.28.7 does not activate the renderer by default.
+    // Starting it explicitly is required for the planet and vector layer to draw.
+    globe.start();
+
+    const resizeRenderer = () => {
+      if (globe && globe.renderer && globe.renderer.isInitialized()) {
+        globe.renderer.resize();
+      }
+    };
+    window.addEventListener("resize", resizeRenderer);
+    window.requestAnimationFrame(() => {
+      resizeRenderer();
+      globe.planet.camera.flyLonLat(
+        new OG.LonLat(center.lon, center.lat, center.height),
+        {duration: 700}
+      );
+      window.requestAnimationFrame(() => status.classList.add("hidden"));
+    });
+  } catch (error) {
+    console.error("OpenGlobus initialization failed:", error);
+    status.classList.remove("hidden");
+    status.innerHTML =
+      "<b>3D Earth could not be initialized</b><br>" +
+      "<span style='font-size:11px'>" +
+      escapeHtml(error && error.message ? error.message : String(error)) +
+      "</span>";
+  }
 }
 
 boot();
@@ -383,12 +475,7 @@ boot();
     asset_candidates = json.dumps(OPEN_GLOBUS_CANDIDATES, ensure_ascii=False, separators=(",", ":"))
 
     return (
-        template.replace("__CSS__", OPEN_GLOBUS_CSS)
-        .replace("__JS__", OPEN_GLOBUS_JS)
-        .replace("__RESOURCES__", OPEN_GLOBUS_RESOURCES)
-        .replace("__FONTS__", OPEN_GLOBUS_FONTS)
-        .replace("__SKYBOX__", OPEN_GLOBUS_SKYBOX)
-        .replace("__ASSET_CANDIDATES__", asset_candidates)
+        template.replace("__ASSET_CANDIDATES__", asset_candidates)
         .replace("__HEIGHT__", str(safe_height))
         .replace("__CENTER_LAT__", str(float(center_lat)))
         .replace("__CENTER_LON__", str(float(center_lon)))
