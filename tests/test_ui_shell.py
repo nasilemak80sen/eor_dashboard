@@ -49,3 +49,60 @@ def test_top_navigation_uses_buttons_not_radio():
 def test_sidebar_starts_collapsed():
     settings = (ROOT / "src" / "config" / "settings.py").read_text(encoding="utf-8")
     assert '"initial_sidebar_state": "collapsed"' in settings
+
+
+# --- Layout regression tests (grouped navigation + result-first workflow pages) ---
+
+
+def test_navigation_groups_cover_every_page_exactly_once():
+    from ui.navigation import NAV_GROUPS, NAV_ITEMS
+
+    keys = [item.key for item in NAV_ITEMS]
+    assert len(keys) == len(set(keys)) == 9
+    assert {group.key for group in NAV_GROUPS} == {"work", "knowledge", "admin"}
+    assert set(keys) == {
+        "overview", "candidates", "screening", "intelligence",
+        "insights", "historical", "challenges", "ceor", "system",
+    }
+
+
+def test_navigation_wrapper_uses_keyed_containers_not_unclosed_html_divs():
+    navigation = (ROOT / "src" / "ui" / "navigation.py").read_text(encoding="utf-8")
+    assert 'st.container(key="atlas_nav")' in navigation
+    assert "atlas-top-nav-shell" not in navigation
+
+
+def test_workflow_pages_show_results_without_hidden_tabs():
+    for name in ("screening.py", "intelligence.py"):
+        source = (ROOT / "src" / "pages_ui" / name).read_text(encoding="utf-8")
+        assert "st.tabs(" not in source
+        assert "st.rerun()" in source
+        assert "workflow_stepper(" in source
+
+
+def test_navigation_deep_link_group_switch_and_invalid_page_fallback():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        from ui.navigation import render_top_nav
+
+        page = render_top_nav()
+        import streamlit as st
+
+        st.write(f"PAGE:{page}")
+
+    deep = AppTest.from_function(app)
+    deep.query_params["page"] = "screening"
+    deep.run()
+    assert not deep.exception
+    assert deep.session_state["atlas_page"] == "screening"
+
+    invalid = AppTest.from_function(app)
+    invalid.query_params["page"] = "does-not-exist"
+    invalid.run()
+    assert invalid.session_state["atlas_page"] == "overview"
+
+    knowledge = next(b for b in invalid.button if "Knowledge" in b.label)
+    knowledge.click().run()
+    assert not invalid.exception
+    assert invalid.session_state["atlas_page"] == "insights"

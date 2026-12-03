@@ -5,7 +5,8 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from ui.components import insight_cards, reset_button, section_title
+from ui.components import reset_button, section_title
+from ui.workflow import how_it_works
 
 
 
@@ -120,12 +121,14 @@ def render() -> None:
     import app_2 as _app
     from candidate_analytics import ui as candidate_ui
 
-    insight_cards([
-        ("FILTER", "Narrow the portfolio", "Filter by fluid, production state and engineering ranges; downstream visuals update from the same filtered set."),
-        ("RELATE", "Understand relationships", "Compare engineering properties with the interactive scatter plot and Field grouping."),
-        ("LOCATE", "See spatial concentration", "Use Heatmap for portfolio concentration or Scatter for reservoir-level location visibility."),
-    ])
-    st.markdown("<div class='atlas-divider'></div>", unsafe_allow_html=True)
+    how_it_works(
+        [
+            ("FILTER", "Narrow the portfolio", "Filter by fluid, production state and engineering ranges; downstream visuals update from the same filtered set."),
+            ("RELATE", "Understand relationships", "Compare engineering properties with the interactive scatter plot and Field grouping."),
+            ("LOCATE", "See spatial concentration", "Use Heatmap for portfolio concentration or Scatter for reservoir-level location visibility."),
+        ],
+        title="How to use the candidate explorer",
+    )
 
     explore_tab, definitions_tab = st.tabs(["Candidate Explorer", "Data & Definitions"])
     with explore_tab:
