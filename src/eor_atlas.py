@@ -11,6 +11,12 @@ import logging
 
 import streamlit as st
 
+from ui.env_check import altair_environment_problem
+
+# Altair must be loaded through the compatibility layer *before* any module
+# below can import it (see ui/env_check.py). The call is cached, so it runs once.
+altair_environment_problem()
+
 import hybrid_app as engine
 from config.settings import settings
 from pages_ui import challenges, ceor, rd, candidates, historical, insights, intelligence, overview, screening, system
