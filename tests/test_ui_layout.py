@@ -55,6 +55,15 @@ def test_navigation_wrapper_uses_keyed_containers_not_unclosed_html_divs():
     assert "atlas-top-nav-shell" not in navigation
 
 
+def _query_param(at, key):
+    """AppTest returns a str in newer Streamlit and a one-item list in older
+    releases (e.g. 1.52), so normalise before comparing."""
+    value = at.query_params[key]
+    if isinstance(value, (list, tuple)):
+        return value[0] if value else None
+    return value
+
+
 def _nav_app():
     import streamlit as st
 
@@ -78,18 +87,18 @@ def test_navigation_deep_link_invalid_page_and_group_switch():
     assert invalid.session_state["atlas_page"] == "overview"
 
     # The URL always mirrors the page, so it can be bookmarked and shared.
-    assert invalid.query_params["page"] == "overview"
+    assert _query_param(invalid, "page") == "overview"
 
     knowledge = next(b for b in invalid.button if "Knowledge" in b.label)
     knowledge.click().run()
     assert not invalid.exception
     assert invalid.session_state["atlas_page"] == "insights"
-    assert invalid.query_params["page"] == "insights"
+    assert _query_param(invalid, "page") == "insights"
 
     rnd = next(b for b in invalid.button if "R&D" in b.label)
     rnd.click().run()
     assert invalid.session_state["atlas_page"] == "ceor"
-    assert invalid.query_params["page"] == "ceor"
+    assert _query_param(invalid, "page") == "ceor"
 
     work = next(b for b in invalid.button if "Work" in b.label)
     work.click().run()
