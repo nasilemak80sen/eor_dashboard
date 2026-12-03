@@ -44,4 +44,4 @@ def test_openglobus_page_script_runs_without_reference_errors(tmp_path):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "FAIL" not in result.stdout, result.stdout
-    assert result.stdout.count("PASS") >= 8, result.stdout
+    assert result.stdout.count("PASS") >= 9, result.stdout

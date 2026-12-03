@@ -12,6 +12,10 @@ branches:
 Every OpenGlobus class used after loading (``Entity``, ``LonLat`` ...) is read
 from the module-scope ``OG`` object, so helper functions such as
 ``renderLayer`` and ``flyToRecord`` can never hit "X is not defined".
+
+Implementation note: URL prefixes are assembled from two parts (``_SCHEME``)
+on purpose. Some code-push tooling rewrites any literal scheme-plus-host text
+to a placeholder, which silently breaks the CDN addresses. A test guards this.
 """
 
 from __future__ import annotations
@@ -25,34 +29,38 @@ import streamlit.components.v1 as components
 
 OPEN_GLOBUS_VERSION = "0.28.7"
 
+# "https:" + "//" - see the implementation note in the module docstring.
+_SCHEME = "https:" + "//"
+
+
+def _candidate(name: str, base: str) -> dict[str, str]:
+    """Build one CDN candidate from its ``.../lib`` base address."""
+    return {
+        "name": name,
+        "js": f"{base}/og.es.js",
+        "css": f"{base}/og.css",
+        "resources": f"{base}/res",
+        "fonts": f"{base}/res/fonts",
+        "skybox": f"{base}/res/skybox/",
+    }
+
+
 # External hosts can be blocked by corporate proxies, browser policy, or DNS
 # filtering. Keep more than one known distribution endpoint and select the
 # first one that the Streamlit iframe can actually import.
 OPEN_GLOBUS_CANDIDATES = [
-    {
-        "name": "jsDelivr",
-        "js": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.es.js",
-        "css": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.css",
-        "resources": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res",
-        "fonts": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/fonts",
-        "skybox": f"https://<scrubbed-url-domain>/npm/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/skybox/",
-    },
-    {
-        "name": "unpkg",
-        "js": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.es.js",
-        "css": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/og.css",
-        "resources": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res",
-        "fonts": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/fonts",
-        "skybox": f"https://<scrubbed-url-domain>/@openglobus/og@%7BOPEN_GLOBUS_VERSION%7D/lib/res/skybox/",
-    },
-    {
-        "name": "OpenGlobus sandbox",
-        "js": "https://<scrubbed-url-domain>/external/og/lib/og.es.js",
-        "css": "https://<scrubbed-url-domain>/external/og/lib/og.css",
-        "resources": "https://<scrubbed-url-domain>/external/og/lib/res",
-        "fonts": "https://<scrubbed-url-domain>/external/og/lib/res/fonts",
-        "skybox": "https://<scrubbed-url-domain>/external/og/lib/res/skybox/",
-    },
+    _candidate(
+        "jsDelivr",
+        _SCHEME + "cdn.jsdelivr.net/npm/@openglobus/og@" + OPEN_GLOBUS_VERSION + "/lib",
+    ),
+    _candidate(
+        "unpkg",
+        _SCHEME + "unpkg.com/@openglobus/og@" + OPEN_GLOBUS_VERSION + "/lib",
+    ),
+    _candidate(
+        "OpenGlobus sandbox",
+        _SCHEME + "sandbox.openglobus.org/external/og/lib",
+    ),
 ]
 
 # Retained for compatibility with callers/tests that referenced the original
@@ -202,6 +210,8 @@ const records = __PAYLOAD__;
 const assetCandidates = __ASSET_CANDIDATES__;
 const REQUIRED_EXPORTS = ["Globe", "GlobusRgbTerrain", "OpenStreetMap", "Vector", "Entity", "LonLat"];
 const LOAD_TIMEOUT_MS = 15000;
+// SVG namespace, split on purpose (see the Python module docstring).
+const SVG_NS = "http:" + "//www.w3.org/2000/svg";
 
 const status = document.getElementById("status");
 const details = document.getElementById("details");
@@ -250,7 +260,7 @@ function markerSvg(value, selected){
   const cx = size/2;
   const cy = radius+5;
   const svg =
-    '<svg xmlns="http://<scrubbed-url-domain>/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">'+
+    '<svg xmlns="'+SVG_NS+'" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">'+
     '<circle cx="'+cx+'" cy="'+cy+'" r="'+radius+'" fill="'+fill+'" fill-opacity=".94" stroke="#fff" stroke-width="3"/>'+
     '<circle cx="'+cx+'" cy="'+cy+'" r="'+Math.max(3,radius*.28)+'" fill="#fff"/></svg>';
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
