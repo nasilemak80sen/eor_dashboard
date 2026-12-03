@@ -9,6 +9,12 @@ from __future__ import annotations
 
 import streamlit as st
 
+from ui.env_check import altair_environment_problem
+
+# Altair must be loaded through the compatibility layer *before* any module
+# below can import it (see ui/env_check.py). The call is cached, so it runs once.
+altair_environment_problem()
+
 import hybrid_app as engine
 from pages_ui import challenges, ceor, candidates, historical, insights, intelligence, overview, screening, system
 from ui.app_shell import initialize_ui, render_page_intro, render_shell_header, select_page

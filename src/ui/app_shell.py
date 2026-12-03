@@ -5,6 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from ui.components import page_header
+from ui.env_check import altair_environment_problem
 from ui.navigation import SYSTEM_STATE_KEY, render_sidebar, render_top_nav
 from ui.theme import inject_theme
 
@@ -112,10 +113,20 @@ div[data-testid="stVerticalBlock"] > div:has(> div[data-testid="stHorizontalBloc
 """
 
 
+def _render_environment_problem() -> None:
+    """Explain a broken Python environment instead of cryptic chart errors."""
+    problem = altair_environment_problem()
+    if problem is None:
+        return
+    st.error(problem.summary, icon="⚠️")
+    st.code(problem.command, language="bash")
+
+
 def initialize_ui() -> None:
     """Apply the visual system before rendering page content."""
     inject_theme()
     st.markdown(_SHELL_CSS, unsafe_allow_html=True)
+    _render_environment_problem()
 
 
 def render_shell_header() -> None:
