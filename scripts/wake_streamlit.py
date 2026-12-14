@@ -1,4 +1,4 @@
-""""Wake a sleeping Streamlit Community Cloud app and verify readiness.
+"""Wake a sleeping Streamlit Community Cloud app and verify readiness.
 
 Required environment variable:
     STREAMLIT_APP_URL=https://your-app.streamlit.app
@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 
 WAKE_BUTTON_PATTERN = re.compile(
-    r"yes,\\s*get this app back up", re.IGNORECASE
+    r"yes,\s*get this app back up", re.IGNORECASE
 )
 SLEEP_NOTICE_PATTERN = re.compile(
     r"this app has gone to sleep", re.IGNORECASE
@@ -48,8 +48,8 @@ def _load_playwright():
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise RuntimeError(
-            "Playwright is not installed. Run `python -m pip install playwright` "
-            "and then `python -m playwright install chromium`."
+            "Playwright is not installed. Run python -m pip install playwright "
+            "and then python -m playwright install chromium."
         ) from exc
 
     return sync_playwright, PlaywrightTimeoutError
